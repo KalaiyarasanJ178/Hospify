@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>HOSPIFY — Sign In</title>
+<link rel="stylesheet" href="/static/css/hospify.css"/>
+</head>
+<body>
+
+<div class="bg-fx">
+  <div class="bg-grid"></div>
+  <div class="bg-orb bg-orb-1"></div>
+  <div class="bg-orb bg-orb-2"></div>
+</div>
+
+<div class="auth-page">
+  <div class="auth-card slide-in">
+
+    <div class="auth-logo">
+      <div class="auth-logo-icon">🏥</div>
+      <h1>HOS<span>PIFY</span></h1>
+      <p>Hospital Workflow Management System</p>
+    </div>
+
+    <div id="errorBox" class="error-box" style="display:none">
+      <span>⚠</span><span id="errorMsg">Invalid credentials</span>
+    </div>
+
+    <div class="form-group">
+      <label class="form-label" for="email">Email Address</label>
+      <input class="form-input" type="email" id="email" placeholder="admin@hospital.ai" autocomplete="email"/>
+    </div>
+
+    <div class="form-group">
+      <label class="form-label" for="password">Password</label>
+      <input class="form-input" type="password" id="password" placeholder="••••••••" autocomplete="current-password"/>
+    </div>
+
+    <button class="btn btn-primary" style="width:100%;justify-content:center;padding:0.75rem" id="loginBtn" onclick="doLogin()">
+      Sign In →
+    </button>
+
+    <hr class="divider"/>
+
+    <p style="font-size:0.72rem;color:var(--text3);text-align:center;margin-bottom:0.6rem;">Quick Access (Demo)</p>
+    <div class="quick-logins">
+      <button class="quick-btn q-admin"  onclick="quickFill('admin@hospital.ai','admin123')">🛡 Admin</button>
+      <button class="quick-btn q-doctor" onclick="quickFill('doctor@hospital.ai','doctor123')">🩺 Doctor</button>
+      <button class="quick-btn q-nurse"  onclick="quickFill('nurse@hospital.ai','nurse123')">💊 Nurse</button>
+      <button class="quick-btn q-patient" onclick="quickFill('patient@hospital.ai','patient123')">🙋 Patient</button>
+    </div>
+
+    <hr class="divider"/>
+    <p class="auth-link">Don't have an account? <a href="/register">Register here</a></p>
+  </div>
+</div>
+
+<script src="/static/js/hospify.js"></script>
+<script>
+function quickFill(email, pw) {
+  document.getElementById('email').value = email;
+  document.getElementById('password').value = pw;
+}
+
+async function doLogin() {
+  const btn = document.getElementById('loginBtn');
+  const email = document.getElementById('email').value.trim();
+  const password = document.getElementById('password').value;
+  const errBox = document.getElementById('errorBox');
+  errBox.style.display = 'none';
+
+  if (!email || !password) {
+    document.getElementById('errorMsg').textContent = 'Please fill in all fields';
+    errBox.style.display = 'flex'; return;
+  }
+
+  btn.textContent = 'Signing in…'; btn.disabled = true;
+  const data = await apiFetch('/api/login', { method: 'POST', body: { email, password } });
+  btn.textContent = 'Sign In →'; btn.disabled = false;
+
+  if (data.error) {
+    document.getElementById('errorMsg').textContent = data.error;
+    errBox.style.display = 'flex';
+  } else {
+    window.location.href = data.redirect;
+  }
+}
+
+document.addEventListener('keydown', e => { if (e.key === 'Enter') doLogin(); });
+</script>
+</body>
+</html>

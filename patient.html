@@ -1,0 +1,468 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>HOSPIFY — Patient Portal</title>
+<link rel="stylesheet" href="/static/css/hospify.css"/>
+<style>
+  /* Additional fixes for patient portal */
+  .token-display {
+    font-family: var(--font-mono);
+    font-size: 4rem;
+    font-weight: 700;
+    color: var(--teal);
+    text-align: center;
+    line-height: 1;
+  }
+  .slot-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0.75rem;
+  }
+  .slot-card {
+    padding: 0.85rem;
+    border-radius: var(--r-md);
+    border: 1px solid var(--border);
+    background: var(--surface2);
+    cursor: pointer;
+    transition: all 0.2s;
+    text-align: left;
+  }
+  .slot-card:hover:not(.booked):not(.full) {
+    border-color: var(--teal);
+    background: var(--teal-dim);
+    transform: translateY(-2px);
+  }
+  .slot-card.booked {
+    border-color: var(--teal);
+    background: var(--teal-dim);
+  }
+  .slot-card.full {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+  .slot-time {
+    font-family: var(--font-mono);
+    font-size: 0.85rem;
+    font-weight: 700;
+    color: var(--text);
+  }
+  .slot-doc {
+    font-size: 0.72rem;
+    color: var(--text3);
+    margin-top: 0.2rem;
+  }
+  .slot-wait {
+    font-size: 0.68rem;
+    color: var(--teal);
+    margin-top: 0.2rem;
+  }
+  .slot-booked-label {
+    font-size: 0.65rem;
+    font-weight: 700;
+    color: var(--teal);
+    text-transform: uppercase;
+    float: right;
+  }
+  .notif-panel {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--r-lg);
+    padding: 1rem;
+    margin-bottom: 1.2rem;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.08);
+  }
+  .notif-item {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.7rem;
+    padding: 0.7rem;
+    border-radius: var(--r-sm);
+    background: var(--surface2);
+    margin-bottom: 0.5rem;
+    font-size: 0.8rem;
+  }
+  .notif-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    flex-shrink: 0;
+    margin-top: 5px;
+  }
+  .stat-card {
+    transition: all 0.2s;
+  }
+  .stat-card:hover {
+    transform: translateY(-3px);
+  }
+  .emergency-btn {
+    background: var(--red-dim);
+    color: var(--red);
+    border: 1px solid rgba(220,38,38,0.3);
+  }
+  .emergency-btn:hover {
+    background: #fee2e2;
+    transform: scale(1.02);
+  }
+</style>
+</head>
+<body>
+<div class="bg-fx"><div class="bg-grid"></div><div class="bg-orb bg-orb-1"></div><div class="bg-orb bg-orb-2"></div></div>
+
+<div class="app-shell">
+  <!-- SIDEBAR -->
+  <aside class="sidebar">
+    <div class="sidebar-logo">
+      <div class="logo-icon">🏥</div>
+      <div class="logo-text">HOS<span>PIFY</span></div>
+    </div>
+    <div class="nav-group">
+      <div class="nav-label">My Portal</div>
+      <a class="nav-item active" onclick="showSection('dashboard')">
+        <span class="nav-icon">📊</span><span>Dashboard</span>
+      </a>
+      <a class="nav-item" onclick="showSection('token')">
+        <span class="nav-icon">🎟️</span><span>My Token</span>
+      </a>
+      <a class="nav-item" onclick="showSection('appointments')">
+        <span class="nav-icon">📅</span><span>Appointments</span>
+      </a>
+    </div>
+    <div class="sidebar-footer">
+      <div class="user-chip">
+        <div class="user-avatar" id="sideAvatar">P</div>
+        <div class="user-info">
+          <div class="user-name" id="sideName">Patient</div>
+          <div class="user-role" id="userRole">Patient</div>
+        </div>
+        <button class="logout-btn" onclick="logout()" title="Logout">⏻</button>
+      </div>
+    </div>
+  </aside>
+
+  <!-- MAIN CONTENT -->
+  <main class="main-content fade-in">
+    <!-- Header with actions -->
+    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.5rem; flex-wrap: wrap; gap: 0.75rem">
+      <div>
+        <h1 class="page-title" id="pageTitle">Patient Portal</h1>
+        <p class="page-sub" id="pageSub">Track your token & manage appointments</p>
+      </div>
+      <div style="display: flex; gap: 0.75rem">
+        <button class="btn btn-outline" onclick="toggleNotifications()" style="position: relative">
+          🔔 Notifications
+          <span id="notifBadge" style="position: absolute; top: -6px; right: -6px; background: var(--red); color: white; font-size: 10px; border-radius: 50%; width: 18px; height: 18px; display: flex; align-items: center; justify-content: center; font-weight: bold">3</span>
+        </button>
+        <button class="btn emergency-btn" onclick="callEmergency()">
+          🚨 Emergency
+        </button>
+      </div>
+    </div>
+
+    <!-- Notifications Panel -->
+    <div id="notifPanel" style="display: none" class="notif-panel">
+      <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.75rem">
+        <span style="font-size: 0.9rem; font-weight: 700">📢 Notifications</span>
+        <button style="background: none; border: none; color: var(--text3); cursor: pointer; font-size: 1.2rem" onclick="toggleNotifications()">✕</button>
+      </div>
+      <div class="notif-item">
+        <div class="notif-dot" style="background: var(--amber)"></div>
+        <div>
+          <p style="font-size: 0.85rem; font-weight: 500">Dr. Chen is running 5 minutes late</p>
+          <p style="font-size: 0.7rem; color: var(--text3); margin-top: 0.2rem">2 min ago</p>
+        </div>
+      </div>
+      <div class="notif-item">
+        <div class="notif-dot" style="background: var(--blue)"></div>
+        <div>
+          <p style="font-size: 0.85rem; font-weight: 500">Your token #106 will be called in ~18 min</p>
+          <p style="font-size: 0.7rem; color: var(--text3); margin-top: 0.2rem">10 min ago</p>
+        </div>
+      </div>
+      <div class="notif-item">
+        <div class="notif-dot" style="background: var(--green)"></div>
+        <div>
+          <p style="font-size: 0.85rem; font-weight: 500">Appointment confirmed for tomorrow 10:00 AM</p>
+          <p style="font-size: 0.7rem; color: var(--text3); margin-top: 0.2rem">1 hr ago</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- Dashboard Section (Default) -->
+    <div id="dashboardSection">
+      <!-- Stats Row -->
+      <div class="stat-grid stat-grid-4" style="margin-bottom: 1.5rem">
+        <div class="stat-card stat-primary">
+          <div class="stat-label">Your Token</div>
+          <div class="stat-value" id="userToken">#106</div>
+          <div class="stat-sub" id="assignedDoctor">Dr. Sarah Chen</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">Tokens Ahead</div>
+          <div class="stat-value" id="tokensAhead">3</div>
+          <div class="stat-trend" id="trendIndicator">in queue</div>
+        </div>
+        <div class="stat-card stat-warning">
+          <div class="stat-label">Est. Wait Time</div>
+          <div class="stat-value" id="aiWaitDisplay">—<span style="font-size: 1rem">m</span></div>
+          <div class="stat-sub">AI predicted</div>
+        </div>
+        <div class="stat-card stat-success">
+          <div class="stat-label">Appointments</div>
+          <div class="stat-value" id="apptCount">0</div>
+          <div class="stat-sub">upcoming</div>
+        </div>
+      </div>
+
+      <!-- Two Column Layout -->
+      <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem">
+        
+        <!-- Left: Live Token Tracker -->
+        <div class="card" style="border-color: rgba(13,148,136,0.3); box-shadow: 0 4px 20px rgba(0,0,0,0.06)">
+          <div class="card-header">
+            <span class="card-title">🎟️ Live Token Tracker</span>
+            <span class="pulse-dot" style="background: var(--green); color: var(--green)"></span>
+          </div>
+          <div style="text-align: center; padding: 1rem">
+            <div class="token-display" id="liveToken">#106</div>
+            <p style="font-size: 1rem; font-weight: 600; margin: 0.75rem 0" id="aheadText">3 tokens ahead of you</p>
+            <p style="font-size: 0.85rem; color: var(--text3)">
+              Estimated wait: 
+              <span style="font-weight: 700; color: var(--teal); font-size: 1.1rem" id="waitText">calculating...</span>
+            </p>
+            <div style="display: flex; justify-content: center; gap: 1.5rem; margin: 1.2rem 0">
+              <div style="display: flex; align-items: center; gap: 0.4rem">
+                <span class="pulse-dot" style="background: var(--green); color: var(--green); width: 8px; height: 8px; border-radius: 50%; display: inline-block"></span>
+                <span style="font-size: 0.72rem; color: var(--text3)">Live tracking</span>
+              </div>
+              <div style="display: flex; align-items: center; gap: 0.4rem">
+                <span style="font-size: 0.72rem">⏱️</span>
+                <span style="font-size: 0.72rem; color: var(--text3)" id="refreshLabel">Auto-refresh</span>
+              </div>
+            </div>
+            <button class="btn btn-outline btn-sm" onclick="cancelAppointment()" style="width: auto">
+              ❌ Cancel Appointment
+            </button>
+          </div>
+        </div>
+
+        <!-- Right: Book Appointment -->
+        <div class="card">
+          <div class="card-header">
+            <span class="card-title">📅 Book Appointment</span>
+            <span style="font-size: 0.7rem; color: var(--text3)">AI-powered slots</span>
+          </div>
+          <div class="slot-grid" id="slotGrid">
+            <!-- Slots will be loaded here -->
+            <div style="text-align: center; padding: 2rem; color: var(--text3)">Loading slots...</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- My Token Section (Hidden by default) -->
+    <div id="tokenSection" style="display: none">
+      <div class="card">
+        <div class="card-header">
+          <span class="card-title">🎟️ Your Token Details</span>
+        </div>
+        <div style="padding: 2rem; text-align: center">
+          <div class="token-display" id="tokenDetailNumber">#106</div>
+          <div style="margin-top: 1rem">
+            <p><strong>Doctor:</strong> <span id="tokenDoctor">Dr. Sarah Chen</span></p>
+            <p><strong>Status:</strong> <span id="tokenStatusBadge"></span></p>
+            <p><strong>Severity:</strong> <span id="tokenSeverity"></span></p>
+            <p><strong>Created At:</strong> <span id="tokenCreated">09:35 AM</span></p>
+            <p><strong>Estimated Wait:</strong> <span id="tokenWait">18 minutes</span></p>
+          </div>
+          <button class="btn btn-primary" style="margin-top: 1.5rem" onclick="refreshToken()">
+            🔄 Refresh Status
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Appointments Section (Hidden by default) -->
+    <div id="appointmentsSection" style="display: none">
+      <div class="card">
+        <div class="card-header">
+          <span class="card-title">📅 Your Appointments</span>
+          <button class="btn btn-sm btn-outline" onclick="showBookAppointment()">+ New Appointment</button>
+        </div>
+        <div id="appointmentsList" style="padding: 1rem">
+          <div style="text-align: center; color: var(--text3); padding: 2rem">
+            No upcoming appointments. Click "New Appointment" to book.
+          </div>
+        </div>
+      </div>
+    </div>
+
+  </main>
+</div>
+
+<script src="/static/js/hospify.js"></script>
+<script>
+let bookedSlot = null;
+let apptCount = 0;
+let currentTokenData = { number: 106, patientName: "John Smith", doctorId: "d1", status: "WAITING", severity: "low", estimatedWait: 18, createdAt: "09:35" };
+let dashboardData = null;
+
+async function loadPatient() {
+  const [data, me] = await Promise.all([apiFetch('/api/data/dashboard'), apiFetch('/api/me')]);
+  dashboardData = data;
+  
+  if (me.name) {
+    document.getElementById('sideName').textContent = me.name;
+    document.getElementById('sideAvatar').textContent = me.name[0].toUpperCase();
+    document.getElementById('userRole').textContent = me.role || 'Patient';
+  }
+
+  // Get patient's token (assuming patient is John Smith with token #106)
+  const myToken = data.tokens.find(t => t.patientName === "John Smith" || t.number === 106);
+  if (myToken) {
+    currentTokenData = myToken;
+    updateTokenDisplay();
+  }
+
+  // Calculate tokens ahead
+  const tokensAhead = calculateTokensAhead(data.tokens, currentTokenData);
+  document.getElementById('tokensAhead').textContent = tokensAhead;
+  document.getElementById('aheadText').textContent = tokensAhead + ' token' + (tokensAhead !== 1 ? 's' : '') + ' ahead of you';
+  
+  // AI wait prediction
+  const doctor = data.doctors.find(d => d.id === currentTokenData.doctorId);
+  const wait = await predictWait(tokensAhead, doctor?.activeTokens || 2, doctor?.avgConsultTime || 15, getSeverityLevel(currentTokenData.severity));
+  const waitVal = wait || currentTokenData.estimatedWait || 18;
+  document.getElementById('aiWaitDisplay').innerHTML = Math.round(waitVal) + '<span style="font-size: 1rem">m</span>';
+  document.getElementById('waitText').textContent = Math.round(waitVal) + ' minutes';
+  document.getElementById('liveToken').textContent = '#' + currentTokenData.number;
+  document.getElementById('userToken').textContent = '#' + currentTokenData.number;
+  document.getElementById('assignedDoctor').textContent = doctor?.name || 'Dr. Sarah Chen';
+  
+  // Render time slots
+  renderSlots(data.timeSlots);
+  
+  // Update appointment count
+  document.getElementById('apptCount').textContent = apptCount;
+  
+  // Live refresh label
+  setInterval(() => {
+    document.getElementById('refreshLabel').textContent = 'Updated ' + new Date().toLocaleTimeString();
+  }, 5000);
+}
+
+function calculateTokensAhead(tokens, myToken) {
+  const sameDoctorTokens = tokens.filter(t => 
+    t.doctorId === myToken.doctorId && 
+    t.status !== 'COMPLETED' &&
+    t.number < myToken.number
+  );
+  return sameDoctorTokens.length;
+}
+
+function getSeverityLevel(severity) {
+  const map = { 'low': 1, 'medium': 2, 'high': 3, 'critical': 4 };
+  return map[severity] || 1;
+}
+
+function updateTokenDisplay() {
+  const statusBadge = tokenBadge(currentTokenData.status);
+  const severityBadgeHtml = severityBadge(currentTokenData.severity);
+  document.getElementById('tokenStatusBadge').innerHTML = statusBadge;
+  document.getElementById('tokenSeverity').innerHTML = severityBadgeHtml;
+  document.getElementById('tokenDetailNumber').textContent = '#' + currentTokenData.number;
+  document.getElementById('tokenDoctor').textContent = dashboardData?.doctors.find(d => d.id === currentTokenData.doctorId)?.name || 'Dr. Sarah Chen';
+  document.getElementById('tokenCreated').textContent = currentTokenData.createdAt;
+  document.getElementById('tokenWait').textContent = currentTokenData.estimatedWait + ' minutes';
+}
+
+function renderSlots(slots) {
+  const container = document.getElementById('slotGrid');
+  if (!slots || slots.length === 0) {
+    container.innerHTML = '<div style="text-align: center; padding: 2rem; color: var(--text3)">No slots available</div>';
+    return;
+  }
+  
+  container.innerHTML = slots.map(slot => {
+    const isBooked = bookedSlot === slot.id;
+    const isFull = !slot.available && !isBooked;
+    return `
+      <div class="slot-card ${isBooked ? 'booked' : ''} ${isFull ? 'full' : ''}" 
+           onclick="${!isFull && !isBooked ? `bookSlot('${slot.id}','${slot.time}','${slot.doctorName}')` : ''}"
+           style="${!isFull && !isBooked ? 'cursor: pointer' : ''}">
+        <div style="display: flex; justify-content: space-between; align-items: center">
+          <span class="slot-time">${slot.time}</span>
+          ${isBooked ? '<span class="slot-booked-label">✓ Booked</span>' : ''}
+          ${isFull ? '<span style="font-size: 0.65rem; color: var(--text3)">Full</span>' : ''}
+        </div>
+        <p class="slot-doc">${slot.doctorName}</p>
+        ${slot.available && !isBooked ? `<p class="slot-wait">~${slot.predictedWait} min wait (AI est.)</p>` : ''}
+      </div>`;
+  }).join('');
+}
+
+function bookSlot(id, time, doctor) {
+  bookedSlot = id;
+  apptCount = 1;
+  document.getElementById('apptCount').textContent = apptCount;
+  ToastSystem.success(`✓ Appointment booked! ${time} with ${doctor}`);
+  
+  // Re-render slots to show booked status
+  apiFetch('/api/data/dashboard').then(data => {
+    renderSlots(data.timeSlots);
+  });
+}
+
+function showSection(section) {
+  // Hide all sections
+  document.getElementById('dashboardSection').style.display = 'none';
+  document.getElementById('tokenSection').style.display = 'none';
+  document.getElementById('appointmentsSection').style.display = 'none';
+  
+  // Show selected section
+  document.getElementById(section + 'Section').style.display = 'block';
+  
+  // Update page title
+  const titles = {
+    dashboard: { title: 'Patient Portal', sub: 'Track your token & manage appointments' },
+    token: { title: 'My Token', sub: 'View your current token status' },
+    appointments: { title: 'My Appointments', sub: 'Manage your scheduled appointments' }
+  };
+  document.getElementById('pageTitle').textContent = titles[section].title;
+  document.getElementById('pageSub').textContent = titles[section].sub;
+  
+  // Update active nav
+  document.querySelectorAll('.nav-item').forEach(item => item.classList.remove('active'));
+  event.target.closest('.nav-item').classList.add('active');
+}
+
+function showBookAppointment() {
+  showSection('dashboard');
+  // Scroll to book appointment section
+  document.querySelector('.slot-grid').scrollIntoView({ behavior: 'smooth' });
+}
+
+function toggleNotifications() {
+  const panel = document.getElementById('notifPanel');
+  panel.style.display = panel.style.display === 'none' ? 'block' : 'none';
+}
+
+function cancelAppointment() {
+  ToastSystem.info('Appointment cancellation request submitted');
+}
+
+function callEmergency() {
+  ToastSystem.warn('🚨 Emergency services alerted! Please wait at your location.');
+}
+
+function refreshToken() {
+  ToastSystem.info('Refreshing token status...');
+  loadPatient();
+}
+
+// Load dashboard on page load
+loadPatient();
+</script>
+</body>
+</html>

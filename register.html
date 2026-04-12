@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>HOSPIFY — Register</title>
+<link rel="stylesheet" href="/static/css/hospify.css"/>
+</head>
+<body>
+
+<div class="bg-fx">
+  <div class="bg-grid"></div>
+  <div class="bg-orb bg-orb-1"></div>
+  <div class="bg-orb bg-orb-2"></div>
+</div>
+
+<div class="auth-page">
+  <div class="auth-card slide-in">
+
+    <div class="auth-logo">
+      <div class="auth-logo-icon">🏥</div>
+      <h1>HOS<span>PIFY</span></h1>
+      <p>Create your account</p>
+    </div>
+
+    <div id="errorBox" class="error-box" style="display:none">
+      <span>⚠</span><span id="errorMsg"></span>
+    </div>
+
+    <div class="form-group">
+      <label class="form-label">Full Name</label>
+      <input class="form-input" type="text" id="name" placeholder="Dr. John Smith" maxlength="100"/>
+    </div>
+
+    <div class="form-group">
+      <label class="form-label">Email Address</label>
+      <input class="form-input" type="email" id="email" placeholder="you@hospital.ai"/>
+    </div>
+
+    <div class="form-row">
+      <div class="form-group">
+        <label class="form-label">Password</label>
+        <input class="form-input" type="password" id="password" placeholder="Min 6 chars" minlength="6"/>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Confirm</label>
+        <input class="form-input" type="password" id="confirm" placeholder="Repeat password"/>
+      </div>
+    </div>
+
+    <div class="form-group">
+      <label class="form-label">Register As</label>
+      <select class="form-select" id="role">
+        <option value="">— Select your role —</option>
+        <option value="patient">🙋 Patient</option>
+        <option value="doctor">🩺 Doctor</option>
+        <option value="nurse">💊 Nurse</option>
+        <option value="admin">🛡 Administrator</option>
+      </select>
+    </div>
+
+    <button class="btn btn-primary" style="width:100%;justify-content:center;padding:0.75rem" id="regBtn" onclick="doRegister()">
+      Create Account →
+    </button>
+
+    <hr class="divider"/>
+    <p class="auth-link">Already have an account? <a href="/login">Sign in</a></p>
+  </div>
+</div>
+
+<script src="/static/js/hospify.js"></script>
+<script>
+async function doRegister() {
+  const btn = document.getElementById('regBtn');
+  const errBox = document.getElementById('errorBox');
+  errBox.style.display = 'none';
+
+  const name     = document.getElementById('name').value.trim();
+  const email    = document.getElementById('email').value.trim();
+  const password = document.getElementById('password').value;
+  const confirm  = document.getElementById('confirm').value;
+  const role     = document.getElementById('role').value;
+
+  const showErr = msg => {
+    document.getElementById('errorMsg').textContent = msg;
+    errBox.style.display = 'flex';
+  };
+
+  if (name.length < 2)       { showErr('Name must be at least 2 characters'); return; }
+  if (!email.includes('@'))   { showErr('Enter a valid email address'); return; }
+  if (password.length < 6)   { showErr('Password must be at least 6 characters'); return; }
+  if (password !== confirm)  { showErr('Passwords do not match'); return; }
+  if (!role)                  { showErr('Please select a role'); return; }
+
+  btn.textContent = 'Creating account…'; btn.disabled = true;
+  const data = await apiFetch('/api/register', { method: 'POST', body: { name, email, password, role } });
+  btn.textContent = 'Create Account →'; btn.disabled = false;
+
+  if (data.error) {
+    showErr(data.error);
+  } else {
+    window.location.href = data.redirect;
+  }
+}
+</script>
+</body>
+</html>

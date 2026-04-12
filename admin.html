@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>HOSPIFY — Admin Dashboard</title>
+<link rel="stylesheet" href="/static/css/hospify.css"/>
+</head>
+<body>
+<div class="bg-fx"><div class="bg-grid"></div><div class="bg-orb bg-orb-1"></div><div class="bg-orb bg-orb-2"></div></div>
+
+<div class="app-shell">
+  <!-- SIDEBAR -->
+  <aside class="sidebar">
+    <div class="sidebar-logo">
+      <div class="logo-icon">🏥</div>
+      <div class="logo-text">HOS<span>PIFY</span></div>
+    </div>
+    <div class="nav-group">
+      <div class="nav-label">Overview</div>
+      <a class="nav-item active"><span class="nav-icon">📊</span><span>Dashboard</span></a>
+      <a class="nav-item"><span class="nav-icon">🎟</span><span>Token Queue</span></a>
+      <a class="nav-item"><span class="nav-icon">🚨</span><span>Emergencies</span></a>
+    </div>
+    <div class="nav-group">
+      <div class="nav-label">Management</div>
+      <a class="nav-item"><span class="nav-icon">👨‍⚕️</span><span>Doctors</span></a>
+      <a class="nav-item"><span class="nav-icon">📅</span><span>Appointments</span></a>
+      <a class="nav-item"><span class="nav-icon">📈</span><span>Analytics</span></a>
+    </div>
+    <div class="sidebar-footer">
+      <div class="user-chip">
+        <div class="user-avatar" id="sideAvatar">A</div>
+        <div class="user-info">
+          <div class="user-name" id="sideName">Admin</div>
+          <div class="user-role">Administrator</div>
+        </div>
+        <button class="logout-btn" onclick="logout()" title="Logout">⏻</button>
+      </div>
+    </div>
+  </aside>
+
+  <!-- MAIN -->
+  <main class="main-content fade-in">
+    <div class="page-header">
+      <h1 class="page-title">System Overview</h1>
+      <p class="page-sub" id="liveTime">Real-time hospital operations dashboard</p>
+    </div>
+
+    <!-- Stat Cards -->
+    <div class="stat-grid stat-grid-4" id="statCards">
+      <div class="stat-card stat-primary">
+        <div class="stat-label">Total Patients Today</div>
+        <div class="stat-value">142</div>
+        <div class="stat-trend up">↑ 12% from yesterday</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Active Tokens</div>
+        <div class="stat-value" id="activeTokenCount">—</div>
+        <div class="stat-sub">3 in consultation</div>
+      </div>
+      <div class="stat-card stat-emergency">
+        <div class="stat-label">Emergency Cases</div>
+        <div class="stat-value" id="emergencyCount">—</div>
+        <div class="stat-sub">2 dispatched</div>
+      </div>
+      <div class="stat-card stat-success">
+        <div class="stat-label">Avg Wait Time</div>
+        <div class="stat-value">18<span style="font-size:1rem">m</span></div>
+        <div class="stat-trend down">↓ 5 min from peak</div>
+      </div>
+    </div>
+
+    <div style="display:grid;grid-template-columns:1fr 340px;gap:1.2rem;margin-bottom:1.2rem">
+      <!-- Queue Chart -->
+      <div class="card">
+        <div class="card-header">
+          <span class="card-title">Queue Performance — Today</span>
+          <span style="font-size:0.72rem;color:var(--text3);font-family:var(--font-mono)">Live</span>
+        </div>
+        <canvas id="queueChart" width="620" height="220" style="width:100%;height:220px"></canvas>
+      </div>
+
+      <!-- Emergency Feed -->
+      <div class="card" style="border-color:rgba(239,68,68,0.2)">
+        <div class="card-header">
+          <span class="card-title" style="display:flex;align-items:center;gap:0.5rem">
+            <span class="pulse-dot" style="background:var(--red);color:var(--red)"></span>
+            Emergency Live Feed
+          </span>
+        </div>
+        <div id="emergencyFeed"></div>
+      </div>
+    </div>
+
+    <!-- Doctor Workload -->
+    <div class="card" style="margin-bottom:1.2rem">
+      <div class="card-header"><span class="card-title">Doctor Workload & Fatigue</span></div>
+      <div id="doctorGrid" style="display:grid;grid-template-columns:repeat(3,1fr);gap:0.8rem"></div>
+    </div>
+
+    <!-- Token Queue Table -->
+    <div class="card">
+      <div class="card-header"><span class="card-title">Live Token Queue</span></div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr>
+            <th>Token</th><th>Patient</th><th>Status</th><th>Severity</th><th>Wait</th><th>Created</th>
+          </tr></thead>
+          <tbody id="tokenTableBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </main>
+</div>
+
+<script src="/static/js/hospify.js"></script>
+<script>
+let dashData = null;
+
+async function loadDashboard() {
+  dashData = await apiFetch('/api/data/dashboard');
+  const me = await apiFetch('/api/me');
+  if (me.name) {
+    document.getElementById('sideName').textContent = me.name;
+    document.getElementById('sideAvatar').textContent = me.name[0].toUpperCase();
+  }
+  renderEmergencies(dashData.emergencies);
+  renderDoctors(dashData.doctors);
+  renderTokenTable(dashData.tokens);
+  const activeTokens = dashData.tokens.filter(t => t.status !== 'COMPLETED').length;
+  document.getElementById('activeTokenCount').textContent = activeTokens;
+  const emCount = dashData.emergencies.filter(e => e.status !== 'resolved').length;
+  document.getElementById('emergencyCount').textContent = emCount;
+  drawLineChart('queueChart',
+    dashData.queueChart,
+    ['avgWait','tokens'],
+    ['rgb(14,240,208)','rgb(59,130,246)'],
+    ['Avg Wait (min)','Tokens']
+  );
+}
+
+function renderEmergencies(list) {
+  const feed = document.getElementById('emergencyFeed');
+  const active = list.filter(e => e.status !== 'resolved');
+  feed.innerHTML = active.map(em => `
+    <div class="emergency-card">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:0.3rem">
+        <span style="font-size:0.8rem;font-weight:600">${em.patientName}</span>
+        ${severityBadge(em.severity)}
+      </div>
+      <p style="font-size:0.72rem;color:var(--text3)">${em.description}</p>
+      <div style="display:flex;justify-content:space-between;margin-top:0.4rem">
+        <span style="font-family:var(--font-mono);font-size:0.68rem;color:var(--text3)">${em.timestamp}</span>
+        <span style="font-size:0.68rem;font-weight:700;color:${em.status==='dispatched'?'var(--amber)':em.status==='resolved'?'var(--green)':'var(--red)'};text-transform:uppercase">${em.status}</span>
+      </div>
+    </div>`).join('');
+}
+
+function renderDoctors(doctors) {
+  document.getElementById('doctorGrid').innerHTML = doctors.map(doc => `
+    <div class="card" style="padding:1rem">
+      <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:0.8rem">
+        <div>
+          <p style="font-size:0.85rem;font-weight:600">${doc.name}</p>
+          <p style="font-size:0.72rem;color:var(--text3)">${doc.specialty}</p>
+        </div>
+        <div style="text-align:right">
+          <p style="font-size:1.3rem;font-weight:700;color:var(--teal);font-family:var(--font-mono)">${doc.completedToday}</p>
+          <p style="font-size:0.65rem;color:var(--text3)">completed</p>
+        </div>
+      </div>
+      ${fatigueMeter(doc.fatigueScore)}
+      <div style="margin-top:0.5rem">${riskLabel(doc.overloadRisk)}</div>
+      <div style="display:flex;justify-content:space-between;font-size:0.72rem;color:var(--text3);margin-top:0.5rem">
+        <span>Active: ${doc.activeTokens} tokens</span>
+        <span>Avg: ${doc.avgConsultTime} min</span>
+      </div>
+    </div>`).join('');
+}
+
+function renderTokenTable(tokens) {
+  document.getElementById('tokenTableBody').innerHTML = tokens.map(t => `
+    <tr>
+      <td class="td-mono">#${t.number}</td>
+      <td>${t.patientName}</td>
+      <td>${tokenBadge(t.status)}</td>
+      <td>${severityBadge(t.severity)}</td>
+      <td style="font-family:var(--font-mono);font-size:0.78rem">${t.estimatedWait > 0 ? t.estimatedWait + 'm' : '—'}</td>
+      <td style="color:var(--text3);font-family:var(--font-mono);font-size:0.78rem">${t.createdAt}</td>
+    </tr>`).join('');
+}
+
+// Live clock
+setInterval(() => {
+  document.getElementById('liveTime').textContent = 'Last updated: ' + new Date().toLocaleTimeString();
+}, 1000);
+
+loadDashboard();
+</script>
+</body>
+</html>
